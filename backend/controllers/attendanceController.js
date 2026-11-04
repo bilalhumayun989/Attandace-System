@@ -649,8 +649,15 @@ const addCustomAttendance = async (req, res) => {
 // @access  Private/Admin
 const getAllAttendance = async (req, res) => {
     try {
-        // Keep list reads read-only. Reconciliation belongs to the explicit
-        // history and scheduled attendance flows, not a user-facing table load.
+        // Fill in missing workday records before reading the selected month.
+        // Without this, users who have no attendance document yet disappear
+        // from the monthly table, especially at the start of a new month.
+        const employees = await User.find({
+            adminId: req.adminId,
+            status: { $ne: 'Deleted' },
+            role: { $nin: ['Admin', 'SuperAdmin'] }
+        }).select('_id adminId status joinDate createdAt offDays vacations');
+        await reconcileMultipleUsersAttendance(employees);
         const dateRange = {};
         if (req.query.from) dateRange.$gte = req.query.from;
         if (req.query.to) dateRange.$lte = req.query.to;

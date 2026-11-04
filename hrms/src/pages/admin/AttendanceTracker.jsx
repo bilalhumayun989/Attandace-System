@@ -57,7 +57,7 @@ const AttendanceTracker = () => {
     }, [attendanceData]);
 
     // Date Filtering
-    const [filterDay, setFilterDay] = useState(pktParts.day);
+    const [filterDay, setFilterDay] = useState('All');
     const [isDayOpen, setIsDayOpen] = useState(false);
     const [filterMonth, setFilterMonth] = useState(pktParts.month);
     const [isMonthOpen, setIsMonthOpen] = useState(false);
@@ -73,6 +73,10 @@ const AttendanceTracker = () => {
             ? String(daysInSelectedMonth).padStart(2, '0')
             : day);
     }, [daysInSelectedMonth]);
+
+    useEffect(() => {
+        setFilterDay('All');
+    }, [filterMonth, filterYear]);
 
     useEffect(() => {
         fetchAttendance();
