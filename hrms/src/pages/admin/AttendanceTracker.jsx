@@ -57,7 +57,7 @@ const AttendanceTracker = () => {
     }, [attendanceData]);
 
     // Date Filtering
-    const [filterDay, setFilterDay] = useState('All');
+    const [filterDay, setFilterDay] = useState(pktParts.day);
     const [isDayOpen, setIsDayOpen] = useState(false);
     const [filterMonth, setFilterMonth] = useState(pktParts.month);
     const [isMonthOpen, setIsMonthOpen] = useState(false);
@@ -74,9 +74,6 @@ const AttendanceTracker = () => {
             : day);
     }, [daysInSelectedMonth]);
 
-    useEffect(() => {
-        setFilterDay('All');
-    }, [filterMonth, filterYear]);
 
     useEffect(() => {
         fetchAttendance();
@@ -108,8 +105,12 @@ const AttendanceTracker = () => {
             if (filterYear !== 'All' && filterMonth !== 'All') {
                 if (filterDay !== 'All') {
                     const date = `${filterYear}-${filterMonth}-${filterDay}`;
-                    params.set('from', date);
-                    params.set('to', date);
+                    const previousDate = new Date(date + 'T00:00:00Z');
+                    previousDate.setUTCDate(previousDate.getUTCDate() - 1);
+                    params.set('from', previousDate.toISOString().slice(0, 10));
+                    const nextDate = new Date(date + 'T00:00:00Z');
+                    nextDate.setUTCDate(nextDate.getUTCDate() + 1);
+                    params.set('to', nextDate.toISOString().slice(0, 10));
                 } else {
                     const lastDay = new Date(Number(filterYear), Number(filterMonth), 0).getDate();
                     params.set('from', `${filterYear}-${filterMonth}-01`);
@@ -163,7 +164,8 @@ const AttendanceTracker = () => {
                 const matchesYear = filterYear === 'All' || year === filterYear;
                 const matchesMonth = filterMonth === 'All' || month === filterMonth;
                 const matchesDay = filterDay === 'All' || day === filterDay;
-                const matchesDate = matchesYear && matchesMonth && matchesDay;
+                const matchesRecordDate = matchesYear && matchesMonth && matchesDay;
+                const matchesDate = matchesRecordDate;
                 const matchesSearch = (r.userId?.name || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
                                      (r.userId?.employeeId || '').toLowerCase().includes(searchTerm.toLowerCase());
                 const matchesStatus = statusFilter === 'All' || r.status === statusFilter;
