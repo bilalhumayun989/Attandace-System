@@ -496,9 +496,9 @@ router.post('/fingerprint-checkin', kioskAuth, async (req, res) => {
     const now = scan.at;
     const getWorkDay = (date) => {
       const pktHour = parseInt(formatInTimeZone(date, 'Asia/Karachi', 'HH'), 10);
-      if (pktHour < 6) {
+      if (pktHour < 5) {
         const prev = new Date(date);
-        prev.setTime(prev.getTime() - (6 * 60 * 60 * 1000));
+        prev.setTime(prev.getTime() - (5 * 60 * 60 * 1000));
         return formatInTimeZone(prev, 'Asia/Karachi', 'yyyy-MM-dd');
       }
       return formatInTimeZone(date, 'Asia/Karachi', 'yyyy-MM-dd');
@@ -602,7 +602,7 @@ router.post('/fingerprint-checkin', kioskAuth, async (req, res) => {
           stampScan(open);
           await open.save({ session });
         } else {
-          const boundary = new Date(today + 'T06:00:00.000+05:00');
+          const boundary = new Date(today + 'T05:00:00.000+05:00');
           let nextDay = await Attendance.findOne({ ...scope, date: today }).session(session);
           if (!nextDay) nextDay = new Attendance({ ...scope, date: today, status: 'Present', shifts: [] });
           finishSession(open, start, boundary, 'boundary');

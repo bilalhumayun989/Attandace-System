@@ -89,10 +89,10 @@ const sendDailyReport = async (tenantId = null) => {
         }
 
         // Both scheduled and manually triggered reports use the last completed
-        // attendance workday: 6:00 AM PKT to the next 6:00 AM PKT.
+        // attendance workday: 5:00 AM PKT to the next 5:00 AM PKT.
         const now = new Date();
         const todayStr = getPKTDateString(now);
-        const todaySixAm = new Date(`${todayStr}T06:00:00+05:00`);
+        const todaySixAm = new Date(`${todayStr}T05:00:00+05:00`);
         const windowEnd = now >= todaySixAm
             ? todaySixAm
             : new Date(todaySixAm.getTime() - (24 * 60 * 60 * 1000));
@@ -100,7 +100,7 @@ const sendDailyReport = async (tenantId = null) => {
         const reportWorkDate = getPKTDateString(windowStart);
         const windowEndDate = getPKTDateString(windowEnd);
         const dateLabel = `${reportWorkDate}_to_${windowEndDate}`;
-        const windowLabel = `${reportWorkDate} 6:00 AM to ${windowEndDate} 6:00 AM (PKT)`;
+        const windowLabel = `${reportWorkDate} 5:00 AM to ${windowEndDate} 5:00 AM (PKT)`;
         // A boundary split may be stored on either calendar date.
         const datesToQuery = [reportWorkDate, windowEndDate];
         console.log(`[Report] ${tenantId ? `Manual report for tenant ${tenantId}` : 'Scheduled report'}: ${windowLabel}`);

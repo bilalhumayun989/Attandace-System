@@ -66,27 +66,27 @@ const getPKTDateString = (date = new Date()) => {
 };
 
 /**
- * Work-day boundary is 6:00 AM PKT (not midnight).
- * Any time from 00:00–05:59 PKT belongs to the PREVIOUS calendar day's work shift.
+ * Work-day boundary is 5:00 AM PKT (not midnight).
+ * Any time from 00:00–04:59 PKT belongs to the PREVIOUS calendar day's work shift.
  * Returns the YYYY-MM-DD string of the work day this timestamp belongs to.
  */
 const getWorkDayDateString = (date = new Date()) => {
     const pktHour = parseInt(formatInTimeZone(date, 'Asia/Karachi', 'HH'), 10);
-    if (pktHour < 6) {
-        // Before 6 AM — belongs to previous calendar day's work shift
+    if (pktHour < 5) {
+        // Before 5 AM — belongs to previous calendar day's work shift
         const prev = new Date(date);
-        prev.setTime(prev.getTime() - (6 * 60 * 60 * 1000)); // subtract 6 hours to land on previous day
+        prev.setTime(prev.getTime() - (5 * 60 * 60 * 1000)); // subtract 5 hours to land on previous day
         return formatInTimeZone(prev, 'Asia/Karachi', 'yyyy-MM-dd');
     }
     return formatInTimeZone(date, 'Asia/Karachi', 'yyyy-MM-dd');
 };
 
 /**
- * Returns the 6 AM PKT split point for a given calendar date string (YYYY-MM-DD).
+ * Returns the 5 AM PKT split point for a given calendar date string (YYYY-MM-DD).
  * This is the boundary between two work days.
  */
 const getSixAMSplit = (dateStr) => {
-    return new Date(`${dateStr}T06:00:00+05:00`);
+    return new Date(`${dateStr}T05:00:00+05:00`);
 };
 
 // Helper to format 24h to 12h AM/PM
