@@ -402,8 +402,30 @@ const getPayrolls = async (req, res) => {
         const payrolls = await Payroll.find(query)
             .populate({ path: 'userId', select: 'name employeeId role department', match: { status: { $ne: 'Deleted' }, adminId: req.adminId } })
             .sort({ createdAt: -1 }); // Sort by newest calculation first
-
-        res.json(payrolls.filter(record => record.userId));
+        const visiblePayrolls = payrolls.filter(record => record.userId);
+        const userIds = [...new Set(visiblePayrolls.map(record => String(record.userId._id)))];
+        const starts = visiblePayrolls.map(record => record.calculationStartDate).filter(Boolean).sort();
+        const ends = visiblePayrolls.map(record => record.calculationEndDate).filter(Boolean).sort();
+        const attendance = starts.length && ends.length
+            ? await Attendance.find({
+                adminId: req.adminId,
+                userId: { $in: userIds },
+                date: { $gte: starts[0], $lte: ends[ends.length - 1] }
+            }).select('userId date checkIn checkOut duration shifts status').lean()
+            : [];
+        const attendanceByUser = new Map();
+        attendance.forEach(record => {
+            const key = String(record.userId);
+            if (!attendanceByUser.has(key)) attendanceByUser.set(key, []);
+            attendanceByUser.get(key).push(record);
+        });
+        res.json(visiblePayrolls.map(record => {
+            const payroll = record.toObject();
+            payroll.attendanceLogs = (attendanceByUser.get(String(record.userId._id)) || [])
+                .filter(log => !record.calculationStartDate || log.date >= record.calculationStartDate)
+                .filter(log => !record.calculationEndDate || log.date <= record.calculationEndDate);
+            return payroll;
+        }));
     } catch (error) {
         res.status(500).json({ message: 'Server error', error: error.message });
     }

@@ -4,7 +4,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '../../components/ui/Ca
 import { Button } from '../../components/ui/Button';
 import { Input } from '../../components/ui/Input';
 import { Badge } from '../../components/ui/Badge';
-import { Loader2, DollarSign, Calendar, Download, Trash2, Settings2, ChevronDown, ChevronUp, User, Search, Wallet } from 'lucide-react';
+import { Loader2, DollarSign, Calendar, Download, Trash2, Settings2, ChevronDown, ChevronUp, User, Search, Wallet, Eye, ArrowLeft, Clock } from 'lucide-react';
 import { usePermissions } from '../../context/PermissionsContext';
 import ExpenseManagement from './ExpenseManagement';
 
@@ -14,13 +14,21 @@ const PayrollManagement = () => {
     const [generatingCycle, setGeneratingCycle] = useState(null);
     const [payrolls, setPayrolls] = useState([]);
     const [expandedPayrollId, setExpandedPayrollId] = useState(null);
+    const [detailPayrollId, setDetailPayrollId] = useState(null);
     const [customStart, setCustomStart] = useState('');
     const [customEnd, setCustomEnd] = useState('');
     const [showAdvanced, setShowAdvanced] = useState(false);
-    const [showDailyBreakdownId, setShowDailyBreakdownId] = useState(null);
     const [searchTerm, setSearchTerm] = useState('');
     const [selectedGenerationDate, setSelectedGenerationDate] = useState('latest');
     const { can } = usePermissions();
+
+    const openPayrollSummary = (id) => {
+        setDetailPayrollId(id);
+    };
+
+    useEffect(() => {
+        if (detailPayrollId) window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
+    }, [detailPayrollId]);
 
     // Default to current month YYYY-MM
     const getCurrentMonth = () => {
@@ -232,6 +240,17 @@ const PayrollManagement = () => {
         }).format(amount);
     };
 
+    const formatDuration = (minutes = 0) => {
+        const value = Math.max(0, Number(minutes) || 0);
+        const hours = Math.floor(value / 60);
+        const mins = value % 60;
+        return `${hours}h ${mins}m`;
+    };
+
+    const formatTime = (value) => value
+        ? new Date(value).toLocaleTimeString('en-PK', { hour: '2-digit', minute: '2-digit', hour12: true, timeZone: 'Asia/Karachi' })
+        : '—';
+
     const filteredPayrolls = payrolls.filter(p => {
         const emp = p.userId;
         const matchEmployee = selectedEmployeeId === 'All' || emp?._id === selectedEmployeeId;
@@ -258,6 +277,24 @@ const PayrollManagement = () => {
             setExpandedPayrollId(id);
         }
     };
+
+    const detailPayroll = payrolls.find(p => p._id === detailPayrollId);
+
+    if (detailPayroll) {
+        const logs = [...(detailPayroll.attendanceLogs || [])].sort((a, b) => a.date.localeCompare(b.date));
+        return <div className="p-4 md:p-8 space-y-6 bg-slate-50/30 min-h-screen">
+            <Button variant="outline" onClick={() => setDetailPayrollId(null)}><ArrowLeft className="mr-2 h-4 w-4" /> Back to Payroll</Button>
+            <div className="flex flex-wrap justify-between gap-4 items-start">
+                <div><h1 className="text-3xl font-black text-slate-900">Salary Summary</h1><p className="text-slate-500">{detailPayroll.userId?.name} · {detailPayroll.calculationStartDate} to {detailPayroll.calculationEndDate}</p></div>
+                <Badge variant={detailPayroll.status === 'Paid' ? 'success' : 'outline'}>{detailPayroll.status}</Badge>
+            </div>
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+                {[['Base salary', formatCurrency(detailPayroll.salary)], ['Net salary', formatCurrency(detailPayroll.netSalary)], ['Absent deductions', formatCurrency(detailPayroll.deductions?.absentDeduction || 0)], ['Overtime', formatDuration(detailPayroll.overtime?.minutes)]].map(([label, value]) => <Card key={label}><CardContent className="p-4"><p className="text-xs text-slate-500">{label}</p><p className="text-xl font-bold mt-1">{value}</p></CardContent></Card>)}
+            </div>
+            <Card><CardHeader><CardTitle>Daily salary calculation</CardTitle></CardHeader><CardContent className="overflow-x-auto"><table className="w-full text-sm"><thead><tr className="text-left border-b"><th className="p-2">Date</th><th className="p-2">Result</th><th className="p-2">Worked</th><th className="p-2 text-right">Earned</th><th className="p-2 text-right">Deduction</th></tr></thead><tbody>{(detailPayroll.dailyBreakdown || []).map((day, i) => <tr className="border-b" key={`${day.date}-${i}`}><td className="p-2">{day.date}</td><td className="p-2">{day.status}</td><td className="p-2">{formatDuration(day.workMinutes)}</td><td className="p-2 text-right">{formatCurrency(day.earnedSalary || 0)}</td><td className="p-2 text-right text-rose-600">{day.deduction ? `-${formatCurrency(day.deduction)}` : '—'}</td></tr>)}</tbody></table></CardContent></Card>
+            <Card><CardHeader><CardTitle className="flex items-center gap-2"><Clock className="h-5 w-5" /> Attendance logs</CardTitle></CardHeader><CardContent className="overflow-x-auto"><table className="w-full text-sm"><thead><tr className="text-left border-b"><th className="p-2">Date</th><th className="p-2">Status</th><th className="p-2">Check in</th><th className="p-2">Check out</th><th className="p-2">Worked</th><th className="p-2">Shift log</th></tr></thead><tbody>{logs.length ? logs.map(log => <tr className="border-b align-top" key={`${log.date}-${log._id || ''}`}><td className="p-2">{log.date}</td><td className="p-2">{log.status || '—'}</td><td className="p-2">{formatTime(log.checkIn)}</td><td className="p-2">{formatTime(log.checkOut)}</td><td className="p-2">{formatDuration(log.duration)}</td><td className="p-2">{log.shifts?.length ? log.shifts.map((shift, i) => <div key={i}>{formatTime(shift.checkIn)} – {formatTime(shift.checkOut)} · {formatDuration(shift.duration)}</div>) : '—'}</td></tr>) : <tr><td colSpan="6" className="p-6 text-center text-slate-500">No attendance logs found for this period.</td></tr>}</tbody></table></CardContent></Card>
+        </div>;
+    }
 
     return (
         <div className="p-4 md:p-8 space-y-8 bg-slate-50/30 min-h-screen">
@@ -560,6 +597,14 @@ const PayrollManagement = () => {
                                                         </div>
                                                     </td>
                                                     <td className="p-4 align-middle text-right flex justify-end gap-2" onClick={(e) => e.stopPropagation()}>
+                                                        <Button
+                                                            size="sm"
+                                                            variant="outline"
+                                                            className="h-8 text-xs"
+                                                            onClick={() => openPayrollSummary(payroll._id)}
+                                                        >
+                                                            <Eye className="mr-1.5 h-3.5 w-3.5" /> View Summary
+                                                        </Button>
                                                         {payroll.status === 'Pending' && can('payroll', 'edit') && (
                                                             <Button
                                                                 size="sm"
@@ -657,72 +702,12 @@ const PayrollManagement = () => {
                                                                             <Button
                                                                                 variant="ghost"
                                                                                 size="sm"
-                                                                                onClick={() => setShowDailyBreakdownId(showDailyBreakdownId === payroll._id ? null : payroll._id)}
+                                                                                onClick={() => openPayrollSummary(payroll._id)}
                                                                                 className="w-full text-[10px] font-black text-blue-600 hover:text-blue-700 hover:bg-blue-50 uppercase tracking-widest h-8 mb-2 border border-blue-100/50"
                                                                             >
-                                                                                {showDailyBreakdownId === payroll._id ? 'Hide Detailed Audit' : 'View Detailed Breakdown'}
-                                                                                {showDailyBreakdownId === payroll._id ? <ChevronUp className="ml-2 h-3 w-3" /> : <ChevronDown className="ml-2 h-3 w-3" />}
+                                                                                View Detailed Breakdown
+                                                                                <Eye className="ml-2 h-3 w-3" />
                                                                             </Button>
-
-                                                                            {showDailyBreakdownId === payroll._id && (
-                                                                                <div className="max-h-[180px] overflow-y-auto rounded-lg border border-slate-100 bg-slate-50/50 animate-in fade-in slide-in-from-top-1">
-                                                                                    <table className="w-full text-left border-collapse">
-                                                                                        <thead className="sticky top-0 bg-white shadow-sm z-10">
-                                                                                            <tr>
-                                                                                                <th className="p-1.5 text-[9px] font-bold text-slate-400 uppercase">Date</th>
-                                                                                                <th className="p-1.5 text-[9px] font-bold text-slate-400 uppercase">Work</th>
-                                                                                                <th className="p-1.5 text-[9px] font-bold text-slate-400 uppercase text-right">Base</th>
-                                                                                                <th className="p-1.5 text-[9px] font-bold text-slate-400 uppercase text-right">Overtime</th>
-                                                                                                <th className="p-1.5 text-[9px] font-bold text-slate-400 uppercase text-right">Deduction</th>
-                                                                                                <th className="p-1.5 text-[9px] font-bold text-slate-400 uppercase text-right">Total</th>
-                                                                                            </tr>
-                                                                                        </thead>
-                                                                                        <tbody>
-                                                                                            {payroll.dailyBreakdown.map((day, idx) => (
-                                                                                                <tr key={idx} className="border-t border-slate-100 hover:bg-white transition-colors">
-                                                                                                    <td className="p-1.5 text-[10px] font-medium text-slate-600">
-                                                                                                        {new Date(day.date).toLocaleDateString('en-GB', { day: '2-digit', month: 'short' })}
-                                                                                                        <span className={`ml-1 text-[8px] px-1 rounded-full ${
-                                                                                                            day.status.includes('Absent') || day.status.includes('Missed') ? 'bg-rose-100 text-rose-500' : 
-                                                                                                            day.status.includes('Off') ? 'bg-slate-200 text-slate-500' : 
-                                                                                                            'bg-emerald-100 text-emerald-500'
-                                                                                                        }`}>
-                                                                                                            {day.status}
-                                                                                                        </span>
-                                                                                                    </td>
-                                                                                                    <td className="p-1.5 text-[10px] font-bold text-slate-700">
-                                                                                                        {day.workMinutes > 0 ? `${Math.floor(day.workMinutes / 60)}h ${day.workMinutes % 60}m` : '0h'}
-                                                                                                    </td>
-                                                                                                    <td className="p-1.5 text-[10px] font-black text-right text-slate-600">
-                                                                                                        {formatCurrency(day.baseDaySalary || 0)}
-                                                                                                    </td>
-                                                                                                    <td className="p-1.5 text-[10px] font-black text-right text-emerald-500">
-                                                                                                        {day.overtimePay > 0 ? `+${formatCurrency(day.overtimePay)}` : '-'}
-                                                                                                    </td>
-                                                                                                    <td className="p-1.5 text-[10px] font-black text-right text-rose-500">
-                                                                                                        {day.deduction > 0 ? `-${formatCurrency(day.deduction)}` : '-'}
-                                                                                                    </td>
-                                                                                                    <td className="p-1.5 text-[10px] font-black text-right text-slate-900">
-                                                                                                        {formatCurrency(day.earnedSalary || 0)}
-                                                                                                    </td>
-                                                                                                </tr>
-                                                                                            ))}
-                                                                                        </tbody>
-                                                                                        <tfoot className="sticky bottom-0 bg-slate-100/80 backdrop-blur-sm border-t-2 border-slate-200">
-                                                                                            <tr>
-                                                                                                <th className="p-1.5 text-[9px] font-black text-slate-700 uppercase">TOTAL</th>
-                                                                                                <th className="p-1.5 text-[10px] font-black text-slate-900">
-                                                                                                    {Math.floor(payroll.dailyBreakdown.reduce((acc, curr) => acc + (curr.workMinutes || 0), 0) / 60)}h{' '}
-                                                                                                    {payroll.dailyBreakdown.reduce((acc, curr) => acc + (curr.workMinutes || 0), 0) % 60}m
-                                                                                                </th>
-                                                                                                <th className="p-1.5 text-[10px] font-black text-emerald-700 text-right">
-                                                                                                    {formatCurrency(payroll.dailyBreakdown.reduce((acc, curr) => acc + (curr.earnedSalary || 0), 0))}
-                                                                                                </th>
-                                                                                            </tr>
-                                                                                        </tfoot>
-                                                                                    </table>
-                                                                                </div>
-                                                                            )}
                                                                         </div>
                                                                     )}
                                                                 </div>
