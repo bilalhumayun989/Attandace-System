@@ -8,7 +8,7 @@ import { Input } from '../../components/ui/Input';
 import { Search, Filter, Download, Calendar as CalendarIcon, Info, ChevronLeft, ChevronRight, ChevronDown, User as UserIcon, Zap, Mail } from 'lucide-react';
 import { Modal } from '../../components/ui/Modal';
 import { usePermissions } from '../../context/PermissionsContext';
-import { formatAttendanceDateTime, prepareAttendanceForDisplay } from '../../utils/attendanceDisplay';
+import { formatAttendanceDateTime } from '../../utils/attendanceDisplay';
 
 const AttendanceTracker = () => {
     const now = new Date();
@@ -158,7 +158,10 @@ const AttendanceTracker = () => {
 
     // Filter Logic
     const filteredAttendance = useMemo(() => {
-        return prepareAttendanceForDisplay(attendanceData)
+        // Show the stored per-workday records as-is. Joining overnight boundary
+        // segments hides the next day's document, which makes date-filtered
+        // attendance disagree with payroll's daily breakdown.
+        return attendanceData
             .filter(r => {
                 const [year, month, day] = r.date.split('-');
                 const matchesYear = filterYear === 'All' || year === filterYear;

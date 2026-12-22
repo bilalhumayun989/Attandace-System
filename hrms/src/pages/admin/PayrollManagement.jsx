@@ -691,7 +691,7 @@ const PayrollManagement = () => {
                                                                                                         </span>
                                                                                                     </td>
                                                                                                     <td className="p-1.5 text-[10px] font-bold text-slate-700">
-                                                                                                        {day.workMinutes > 0 ? `${Math.floor(day.workMinutes / 60)}h` : '0h'}
+                                                                                                        {day.workMinutes > 0 ? `${Math.floor(day.workMinutes / 60)}h ${day.workMinutes % 60}m` : '0h'}
                                                                                                     </td>
                                                                                                     <td className="p-1.5 text-[10px] font-black text-right text-slate-600">
                                                                                                         {formatCurrency(day.baseDaySalary || 0)}
