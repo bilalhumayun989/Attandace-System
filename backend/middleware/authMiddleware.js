@@ -3,8 +3,9 @@ const User = require('../models/User');
 
 // All permissions set to true for admin
 const ALL_PERMISSIONS = {
-    employees: { view: true, edit: true, delete: true },
-    attendance: { view: true, edit: true },
+    employees: { view: true, create: true, edit: true, delete: true },
+    attendance: { view: true, edit: true, addCustomAttendance: true, userIds: [], allUsers: true },
+    biometrics: { remove: true },
     leaves: { view: true, approve: true },
     payroll: { view: true, edit: true }
 };
@@ -38,9 +39,11 @@ const protect = async (req, res, next) => {
 
             // Attach permissions to req.user
             if (req.user) {
-                if (req.user.role === 'Admin' || req.user.role === 'SuperAdmin') {
-                    // Admin gets all permissions
+                if (req.user.role === 'Admin') {
                     req.user.permissions = ALL_PERMISSIONS;
+                } else if (req.user.role === 'SuperAdmin') {
+                    // Linked SuperAdmins with an assigned custom role use its permissions.
+                    if (!req.user.customRole) req.user.permissions = ALL_PERMISSIONS;
                 } else {
                     // Regular employee
                     req.user.permissions = null;
@@ -89,12 +92,15 @@ const requirePermission = (module, action) => (req, res, next) => {
     }
 
     // Admins pass everything
-    if (req.user.role === 'Admin' || req.user.role === 'SuperAdmin') {
+    if (req.user.role === 'Admin' || (req.user.role === 'SuperAdmin' && !req.user.customRole)) {
         return next();
     }
 
     // Check specific permission (usually for sub-roles, but here simplified)
     const perms = req.user.permissions;
+    if (module === 'employees' && action === 'view' && perms?.attendance?.addCustomAttendance) {
+        return next();
+    }
     if (perms && perms[module] && perms[module][action]) {
         return next();
     }

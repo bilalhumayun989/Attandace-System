@@ -17,7 +17,7 @@ const {
 const { protect, admin, requirePermission } = require('../middleware/authMiddleware');
 
 // Route to add a new employee (Admin + employees.edit permission)
-router.post('/add', protect, admin, requirePermission('employees', 'edit'), createEmployee);
+router.post('/add', protect, admin, requirePermission('employees', 'create'), createEmployee);
 
 // Route to get all employees (Admin + employees.view permission)
 router.get('/', protect, admin, requirePermission('employees', 'view'), getEmployees);

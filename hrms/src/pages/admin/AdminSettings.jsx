@@ -153,7 +153,7 @@ const AdminSettings = () => {
                                 </div>
                             </div>
 
-                            <div className="pt-6 border-t">
+                            {!user.customRole && <div className="pt-6 border-t">
                                 <h3 className="text-lg font-medium mb-4 flex items-center gap-2">
                                     <Lock size={18} /> Security
                                 </h3>
@@ -191,7 +191,7 @@ const AdminSettings = () => {
                                         </div>
                                     </div>
                                 </div>
-                            </div>
+                            </div>}
 
                             <div className="flex justify-end pt-4">
                                 <Button type="submit" disabled={isLoading} className="w-full md:w-auto">

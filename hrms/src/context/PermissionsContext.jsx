@@ -5,8 +5,10 @@ const PermissionsContext = createContext({});
 
 // Default ALL permissions for Admin
 const ALL_PERMISSIONS = {
-    employees: { view: true, edit: true, delete: true },
-    attendance: { view: true, edit: true },
+    dashboard: { view: true },
+    employees: { view: true, create: true, edit: true, delete: true },
+    attendance: { view: true, edit: true, addCustomAttendance: true, allUsers: true, userIds: [] },
+    biometrics: { remove: true },
     payroll: { view: true, edit: true },
     leaves: { view: true, edit: true }
 };
@@ -20,8 +22,8 @@ export const PermissionsProvider = ({ children }) => {
 
     if (adminUser) {
         if (adminUser.role === 'Admin' || adminUser.role === 'SuperAdmin') {
-            permissions = adminUser.permissions || ALL_PERMISSIONS;
-            isOwner = true;
+            isOwner = adminUser.role === 'Admin' || (adminUser.role === 'SuperAdmin' && !adminUser.customRole);
+            permissions = isOwner ? ALL_PERMISSIONS : (adminUser.permissions || {});
         } else {
             // Regular Employee or fallback
             permissions = null;
@@ -39,7 +41,7 @@ export const PermissionsProvider = ({ children }) => {
         if (isOwner) return true;
         if (!permissions) return false;
         return Object.values(permissions).some(
-            (modulePerms) => Object.values(modulePerms).some(Boolean)
+            (modulePerms) => Object.values(modulePerms).some(value => value === true)
         );
     };
 

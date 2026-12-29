@@ -1,10 +1,13 @@
 ﻿const User = require('../models/User');
 
-const staffScope = (req) => ({
-    adminId: req.adminId,
-    role: { $nin: ['Admin', 'SuperAdmin'] },
-    status: { $ne: 'Deleted' }
-});
+const staffScope = (req) => {
+    const scope = { adminId: req.adminId, role: { $nin: ['Admin', 'SuperAdmin'] }, status: { $ne: 'Deleted' } };
+    const attendancePermissions = req.user?.permissions?.attendance;
+    if (req.user?.role === 'SuperAdmin' && req.user.customRole && !attendancePermissions?.allUsers) {
+        scope._id = { $in: attendancePermissions?.userIds || [] };
+    }
+    return scope;
+};
 
 // Return enrollment status without exposing biometric templates.
 const getBiometricUsers = async (req, res) => {

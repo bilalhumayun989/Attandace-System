@@ -7,6 +7,7 @@ import { API_BASE_URL } from '../../config';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer } from 'recharts';
 import { useAuth } from '../../context/AuthContext';
 import RemoveBiometricModal from '../../components/RemoveBiometricModal';
+import { usePermissions } from '../../context/PermissionsContext';
 
 const StatCard = ({ title, value, description, icon: Icon, trend }) => (
     <Card className="hover:shadow-lg transition-shadow border-muted/40 bg-card/60 backdrop-blur">
@@ -26,6 +27,7 @@ const StatCard = ({ title, value, description, icon: Icon, trend }) => (
 
 const AdminDashboard = () => {
     const { adminUser: user } = useAuth();
+    const { can } = usePermissions();
     const [stats, setStats] = useState({
         totalEmployees: 0,
         checkInsToday: 0,
@@ -280,7 +282,7 @@ const AdminDashboard = () => {
                     <h2 className="text-3xl font-bold tracking-tight">Dashboard</h2>
                     <p className="text-muted-foreground">Overview of your company's performance.</p>
                 </div>
-                {['Admin', 'SuperAdmin'].includes(user?.role) && (
+                {can('biometrics', 'remove') && (
                     <div className="flex items-center gap-2">
                         <Button 
                             variant="destructive" 

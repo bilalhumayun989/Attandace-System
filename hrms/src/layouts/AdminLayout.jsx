@@ -15,7 +15,8 @@ import {
     Menu,
     X,
     ShieldCheck,
-    Coffee
+    Coffee,
+    UserCog
 } from 'lucide-react';
 import { Button } from '../components/ui/Button';
 import { Input } from '../components/ui/Input';
@@ -32,12 +33,13 @@ const AdminLayout = () => {
     };
 
     const navItems = [
-        { icon: LayoutDashboard, label: 'Dashboard', path: '/admin/dashboard', show: true },
+        { icon: LayoutDashboard, label: 'Dashboard', path: '/admin/dashboard', show: can('dashboard', 'view') },
         { icon: Users, label: 'Employees', path: '/admin/employees', show: can('employees', 'view') },
         { icon: CalendarCheck, label: 'Attendance', path: '/admin/attendance', show: can('attendance', 'view') },
         { icon: ShieldCheck, label: 'Leaves & Rules', path: '/admin/leaves', show: can('leaves', 'view') },
         { icon: Wallet, label: 'Payroll', path: '/admin/payroll', show: can('payroll', 'view') },
         { icon: Settings, label: 'Settings', path: '/admin/settings', show: true },
+        { icon: UserCog, label: 'Create Role', path: '/admin/roles', show: isOwner && user?.role === 'SuperAdmin' },
     ].filter(item => item.show);
 
     return (

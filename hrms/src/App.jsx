@@ -12,6 +12,7 @@ import AdminDashboard from './pages/admin/AdminDashboard';
 import EmployeeList from './pages/admin/EmployeeList';
 import AttendanceTracker from './pages/admin/AttendanceTracker';
 import PayrollManagement from './pages/admin/PayrollManagement';
+import RoleManagement from './pages/admin/RoleManagement';
 import LeaveManagement from './pages/admin/LeaveManagement';
 
 
@@ -63,7 +64,7 @@ function App() {
             <Route element={<ProtectedRoute allowedRoles={['Admin']} />}>
               <Route path="/admin" element={<AdminLayout />}>
                 <Route index element={<Navigate to="/admin/dashboard" replace />} />
-                <Route path="dashboard" element={<AdminDashboard />} />
+                <Route path="dashboard" element={<PermissionRoute module="dashboard" action="view"><AdminDashboard /></PermissionRoute>} />
                 <Route path="employees" element={
                   <PermissionRoute module="employees" action="view">
                     <EmployeeList />
@@ -86,6 +87,7 @@ function App() {
                   </PermissionRoute>
                 } />
                 <Route path="settings" element={<AdminSettings />} />
+                <Route path="roles" element={<RoleManagement />} />
 
               </Route>
             </Route>

@@ -31,7 +31,6 @@ const AttendanceTracker = () => {
     const [selectedRecord, setSelectedRecord] = useState(null);
     const [isDetailModalOpen, setIsDetailModalOpen] = useState(false);
     const [isCustomModalOpen, setIsCustomModalOpen] = useState(false);
-    const [newStatus, setNewStatus] = useState('Present');
     const [customForm, setCustomForm] = useState({
         userId: '',
         date: [pktParts.year, pktParts.month, pktParts.day].join('-'),
@@ -44,7 +43,7 @@ const AttendanceTracker = () => {
     const [selectedEmployeeId, setSelectedEmployeeId] = useState('All');
     const [allEmployees, setAllEmployees] = useState([]);
     const [filterDepartment, setFilterDepartment] = useState('All');
-    const { can } = usePermissions();
+    const { can, permissions } = usePermissions();
 
     // Derive unique departments from attendance data, sorted A→Z
     const departments = useMemo(() => {
@@ -299,29 +298,6 @@ const AttendanceTracker = () => {
         document.body.removeChild(link);
     };
 
-    const handleUpdateStatus = async () => {
-        if (!selectedRecord) return;
-        setUpdateLoading(true);
-        try {
-            const response = await fetch(`${API_BASE_URL}/attendance/${selectedRecord._id}`, {
-                method: 'PUT',
-                headers: { 'Content-Type': 'application/json', 'X-Role-Context': 'Admin' },
-                body: JSON.stringify({ status: newStatus }),
-                credentials: 'include'
-            });
-
-            if (response.ok) {
-                setAttendanceData(prev => prev.map(r => r._id === selectedRecord._id ? { ...r, status: newStatus } : r));
-                setIsDetailModalOpen(false);
-                alert('Status updated');
-            }
-        } catch (error) {
-            alert('Update failed');
-        } finally {
-            setUpdateLoading(false);
-        }
-    };
-    
     const handleAddCustomAttendance = async (e) => {
         e.preventDefault();
         if (!customForm.userId || !customForm.date) {
@@ -530,13 +506,13 @@ const AttendanceTracker = () => {
                             )}
                         </div>
                     </div>
-                    <Button 
+                    {can('attendance', 'addCustomAttendance') && <Button
                         onClick={() => setIsCustomModalOpen(true)}
                         variant="outline"
                         className="bg-emerald-50 text-emerald-600 border-emerald-200 hover:bg-emerald-100 font-semibold"
                     >
                         + Add Custom Attendance
-                    </Button>
+                    </Button>}
                     <Button 
                         onClick={handleSendEmailReport} 
                         disabled={sendingReport} 
@@ -655,7 +631,6 @@ const AttendanceTracker = () => {
                                         filteredAttendance={filteredAttendance}
                                         loading={loading}
                                         calculateHours={calculateHours}
-                                        handleUpdateStatus={handleUpdateStatus}
                                         setSelectedRecord={setSelectedRecord}
                                         setIsDetailModalOpen={setIsDetailModalOpen}
                                         updateLoading={updateLoading}
@@ -673,9 +648,8 @@ const AttendanceTracker = () => {
                 onClose={() => setIsDetailModalOpen(false)}
                 title="Attendance Detail"
                 footer={
-                    <div className="flex justify-between w-full">
+                    <div className="flex justify-end w-full">
                         <Button variant="ghost" onClick={() => setIsDetailModalOpen(false)}>Close</Button>
-                        <Button onClick={handleUpdateStatus} disabled={updateLoading}>Update Status</Button>
                     </div>
                 }
             >
@@ -732,6 +706,15 @@ const AttendanceTracker = () => {
 
                         {/* Shifts breakdown — show whenever there are any shifts recorded */}
                         {hasShifts && (
+                            <div className="flex items-center justify-between rounded-lg border border-border/40 bg-muted/20 px-4 py-3">
+                                <div>
+                                    <p className="text-xs font-bold uppercase text-muted-foreground">Total worked today</p>
+                                    <p className="mt-1 text-sm text-muted-foreground">Combined time from completed attendance</p>
+                                </div>
+                                <span className="text-lg font-bold text-primary">{calculateHours(completedDuration)}</span>
+                            </div>
+                        )}
+                        {false && hasShifts && (
                             <div className="space-y-2 border-t border-border/40 pt-4">
                                 <p className="text-sm font-bold flex items-center gap-2">
                                     <span className="inline-flex items-center justify-center w-5 h-5 rounded-full bg-primary/10 text-primary text-[10px] font-bold">
@@ -846,19 +829,6 @@ const AttendanceTracker = () => {
                             </div>
                         )}
 
-                        <div className="space-y-2">
-                            <label className="text-sm font-bold">Override Status</label>
-                            <select 
-                                className="w-full h-10 rounded-md border border-input px-3"
-                                value={newStatus}
-                                onChange={(e) => setNewStatus(e.target.value)}
-                            >
-                                <option value="Present">Present</option>
-                                <option value="Absent">Absent</option>
-                                <option value="Late">Late</option>
-                                <option value="Short Hours">Short Hours</option>
-                            </select>
-                        </div>
                     </div>
                     );
                 })()}
@@ -886,7 +856,7 @@ const AttendanceTracker = () => {
                             required
                         >
                             <option value="">-- Select Employee --</option>
-                            {allEmployees.map(emp => (
+                            {allEmployees.filter(emp => can('attendance', 'allUsers') || (permissions?.attendance?.userIds || []).some(id => String(id) === String(emp._id))).map(emp => (
                                 <option key={emp._id} value={emp._id}>{emp.name} {emp.employeeId ? `(${emp.employeeId})` : ''}</option>
                             ))}
                         </select>

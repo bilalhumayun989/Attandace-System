@@ -295,7 +295,7 @@ const EmployeeList = () => {
                     <h2 className="text-3xl font-bold tracking-tight">Employees</h2>
                     <p className="text-muted-foreground">Manage your team members and their roles.</p>
                 </div>
-                {can('employees', 'edit') && (
+                {can('employees', 'create') && (
                     <Button onClick={() => { resetForm(); setIsAddModalOpen(true); }} className="w-full sm:w-auto shadow-lg shadow-primary/20">
                         <Plus className="mr-2 h-4 w-4" /> Add Employee
                     </Button>
@@ -511,13 +511,13 @@ const EmployeeList = () => {
                         <p className="text-xs text-muted-foreground">If employee works on this day, they earn 1.5× daily salary.</p>
                     </div>
 
-                    {adminUser?.role === 'SuperAdmin' && editingEmployee?.status !== 'Deleted' && (
+                    {can('employees', 'delete') && editingEmployee?.status !== 'Deleted' && (
                         <div className="pt-4 mt-6 border-t border-rose-200/50 space-y-4">
                             <h3 className="text-sm font-bold text-rose-600 flex items-center gap-2">
                                 <Trash2 className="h-4 w-4" /> Danger Zone
                             </h3>
                             <div className="flex flex-col sm:flex-row gap-3">
-                                {editingEmployee?.faceEnrolled && (
+                                {can('biometrics', 'remove') && editingEmployee?.faceEnrolled && (
                                     <Button
                                         type="button"
                                         variant="outline"

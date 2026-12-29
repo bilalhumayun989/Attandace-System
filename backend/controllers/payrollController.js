@@ -8,7 +8,7 @@ const { formatInTimeZone } = require('date-fns-tz');
 // @route   POST /api/payroll/generate
 // @access  Private/Admin
 // --- CORE LOGIC SERVICE ---
-const generatePayrollService = async (adminId, month, cycle, customStart, customEnd) => {
+const generatePayrollService = async (adminId, month, cycle, customStart, customEnd, options = {}) => {
     if (!month && !customStart) throw new Error('Month or Custom Date Range is required');
 
     const query = { role: { $nin: ['Admin', 'SuperAdmin'] }, adminId: adminId, status: { $ne: 'Deleted' } };
@@ -52,8 +52,10 @@ const generatePayrollService = async (adminId, month, cycle, customStart, custom
         }
     }
 
-    // Always cap endStr to yesterday — today's attendance is incomplete
-    if (endStr > capStr) endStr = capStr;
+    // Scheduled payroll runs after the cycle's final attendance day has ended.
+    // Let scheduled payroll include the completed cycle endpoint; manual generation
+    // still stops at yesterday because today's attendance may be incomplete.
+    if (!options.includeCycleEnd && endStr > capStr) endStr = capStr;
 
     if (startStr > endStr) return []; // Hasn't started yet or entirely in the future
 
@@ -352,6 +354,11 @@ const generatePayrollService = async (adminId, month, cycle, customStart, custom
             generationDate: todayDateStr
         };
 
+        if (options.preview) {
+            payrolls.push({ ...payrollData, userId: user._id, _id: `preview-${user._id}` });
+            continue;
+        }
+
         const existingPayroll = await Payroll.findOne({
             userId: user._id,
             month: payrollData.month,
@@ -378,14 +385,23 @@ const generatePayrollService = async (adminId, month, cycle, customStart, custom
 // @access  Private/Admin
 const generatePayroll = async (req, res) => {
     try {
-        const { month, userId, cycle, customStart, customEnd } = req.body;
+        const { month, userId, cycle, customStart, customEnd, preview = false } = req.body;
 
-        const payrolls = await generatePayrollService(req.adminId, month, cycle, customStart, customEnd);
+        const payrolls = await generatePayrollService(req.adminId, month, cycle, customStart, customEnd, { preview });
 
         // If a specific userId was requested, filter the result before sending
         const finalPayrolls = userId ? payrolls.filter(p => p.userId.toString() === userId.toString()) : payrolls;
 
-        res.json({ message: 'Payroll generated successfully', count: finalPayrolls.length, payrolls: finalPayrolls });
+        const responsePayrolls = preview ? await Promise.all(finalPayrolls.map(async payroll => {
+            const employee = await User.findById(payroll.userId).select('name employeeId department');
+            const attendanceLogs = await Attendance.find({
+                adminId: req.adminId,
+                userId: payroll.userId,
+                date: { $gte: payroll.calculationStartDate, $lte: payroll.calculationEndDate }
+            }).select('date checkIn checkOut duration shifts status').lean();
+            return { ...payroll, userId: employee, attendanceLogs };
+        })) : finalPayrolls;
+        res.json({ message: preview ? 'Payroll preview calculated' : 'Payroll generated successfully', count: responsePayrolls.length, payrolls: responsePayrolls });
     } catch (error) {
         console.error('Error generating payroll:', error);
         res.status(500).json({ message: 'Server error', error: error.message });

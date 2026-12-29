@@ -47,7 +47,7 @@ router.all('/auto-checkout', async (req, res) => {
 // Route to trigger Auto Payroll
 router.all('/auto-payroll', async (req, res) => {
     try {
-        const cycle = parseInt(req.query.cycle || req.body.cycle || '15', 10);
+        const cycle = parseInt(req.query.cycle || req.body.cycle || '22', 10);
         const monthOffset = parseInt(req.query.monthOffset || req.body.monthOffset || '0', 10);
         console.log(`[Cron Route] Triggering auto-payroll for cycle ${cycle} via endpoint`);
         await autoGenerateAndSendPayroll(cycle, monthOffset);

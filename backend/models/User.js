@@ -84,6 +84,8 @@ const userSchema = new mongoose.Schema(
             type: String,
             default: '',
         },
+        customRole: { type: String, default: '' },
+        permissions: { type: require('mongoose').Schema.Types.Mixed, default: null },
         adminId: {
 
             type: require('mongoose').Schema.Types.ObjectId,

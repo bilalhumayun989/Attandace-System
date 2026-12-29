@@ -101,9 +101,18 @@ const getEmployees = async (req, res) => {
         const query = { role: { $nin: ['Admin', 'SuperAdmin'] }, adminId: req.adminId };
         // Employee management includes deleted staff so they can be restored.
         if (req.query.includeDeleted !== 'true') query.status = { $ne: 'Deleted' };
+        const attendancePermissions = req.user?.permissions?.attendance;
+        const canViewEmployeeDetails = req.user?.role === 'Admin' ||
+            (req.user?.role === 'SuperAdmin' && !req.user.customRole) ||
+            req.user?.permissions?.employees?.view;
+        if (!canViewEmployeeDetails && attendancePermissions?.addCustomAttendance && !attendancePermissions.allUsers) {
+            query._id = { $in: attendancePermissions.userIds || [] };
+        }
         // The staff list needs enrollment status, not the large biometric data itself.
         const users = await User.find(query)
-            .select('-password -faceDescriptors -fingerprintTemplate -verificationToken -resetPasswordToken -resetPasswordExpire')
+            .select(canViewEmployeeDetails
+                ? '-password -faceDescriptors -fingerprintTemplate -verificationToken -resetPasswordToken -resetPasswordExpire'
+                : '_id name employeeId department status')
             .sort({ createdAt: -1 })
             .lean();
         res.json(users);
@@ -161,6 +170,8 @@ const loginUser = async (req, res) => {
                 department: user.department,
                 salary: user.salary,
                 offDays: user.offDays,
+                customRole: user.customRole,
+                permissions: user.permissions,
                 token: token
             });
         } else {
@@ -469,9 +480,11 @@ const updateUser = async (req, res) => {
 
         if (user) {
             // Authorization Check
-            const hasEditPermission = req.user && (req.user.role === 'Admin' || req.user.role === 'SuperAdmin' || (req.user.permissions && req.user.permissions.employees && req.user.permissions.employees.edit));
+            const isOwner = req.user?.role === 'Admin' || (req.user?.role === 'SuperAdmin' && !req.user.customRole);
+            const hasEditPermission = req.user && (isOwner || req.user.permissions?.employees?.edit);
             const isSelf = req.user && req.user._id.toString() === user._id.toString();
 
+            if (user.adminId?.toString() !== req.adminId?.toString() && !isSelf) return res.status(404).json({ message: 'User not found' });
             if (!hasEditPermission && !isSelf) {
                 return res.status(403).json({ message: 'Not authorized to update this user' });
             }
@@ -486,6 +499,7 @@ const updateUser = async (req, res) => {
 
             // Fields that only Admins or users with edit permission can update
             if (hasEditPermission && !isSelf) {
+                if (req.user.role === 'SuperAdmin' && req.user.customRole && !req.user.permissions?.employees?.edit) return res.status(403).json({ message: 'Employee edit permission required' });
                 user.name = req.body.name || user.name;
                 user.email = req.body.email || user.email;
                 user.role = req.body.role || user.role;
@@ -517,6 +531,9 @@ const updateUser = async (req, res) => {
             user.title = req.body.title !== undefined ? req.body.title : user.title;
 
             if (req.body.newPassword) {
+                if (isSelf && user.customRole) {
+                    return res.status(403).json({ message: 'Password changes are disabled for role-managed admin accounts' });
+                }
                 // If it's a self-update, require current password
                 if (isSelf) {
                     if (!req.body.currentPassword) {
@@ -534,6 +551,9 @@ const updateUser = async (req, res) => {
                 const salt = await bcrypt.genSalt(10);
                 user.password = await bcrypt.hash(passwordToHash, salt);
             } else if (req.body.password) {
+                if (isSelf && user.customRole) {
+                    return res.status(403).json({ message: 'Password changes are disabled for role-managed admin accounts' });
+                }
                 // Legacy/Admin direct reset
                 if (hasEditPermission) {
                     const salt = await bcrypt.genSalt(10);

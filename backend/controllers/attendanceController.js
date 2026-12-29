@@ -523,6 +523,12 @@ const addCustomAttendance = async (req, res) => {
     try {
         const { userId, date, checkIn, checkOut, status } = req.body;
 
+        const attendancePermissions = req.user?.permissions?.attendance;
+        if (req.user?.role === 'SuperAdmin' && req.user.customRole && !attendancePermissions?.allUsers &&
+            !attendancePermissions?.userIds?.some(id => String(id) === String(userId))) {
+            return res.status(403).json({ message: 'You cannot add custom attendance for this employee' });
+        }
+
         if (!isValidCalendarDate(date)) {
             return res.status(400).json({ message: 'Please provide a valid calendar date (YYYY-MM-DD)' });
         }
@@ -652,11 +658,12 @@ const getAllAttendance = async (req, res) => {
         // Fill in missing workday records before reading the selected month.
         // Without this, users who have no attendance document yet disappear
         // from the monthly table, especially at the start of a new month.
-        const employees = await User.find({
+        const employeeQuery = {
             adminId: req.adminId,
             status: { $ne: 'Deleted' },
             role: { $nin: ['Admin', 'SuperAdmin'] }
-        }).select('_id adminId status joinDate createdAt offDays vacations');
+        };
+        const employees = await User.find(employeeQuery).select('_id adminId status joinDate createdAt offDays vacations');
         await reconcileMultipleUsersAttendance(employees);
         const dateRange = {};
         if (req.query.from) dateRange.$gte = req.query.from;
@@ -668,27 +675,6 @@ const getAllAttendance = async (req, res) => {
             .populate({ path: 'userId', select: 'name employeeId role department offDays', match: { status: { $ne: 'Deleted' }, adminId: req.adminId } })
             .sort({ date: -1, createdAt: -1 });
         res.json(attendance.filter(record => record.userId));
-    } catch (error) {
-        res.status(500).json({ message: 'Server error', error: error.message });
-    }
-};
-
-// @desc    Update Attendance Status (Admin Manual Override)
-// @route   PUT /api/attendance/:id
-// @access  Private/Admin
-const updateAttendance = async (req, res) => {
-    try {
-        const { status } = req.body;
-        const attendance = await Attendance.findOne({ _id: req.params.id, adminId: req.adminId });
-
-        if (!attendance) {
-            return res.status(404).json({ message: 'Attendance record not found' });
-        }
-
-        attendance.status = status || attendance.status;
-        await attendance.save();
-
-        res.json({ message: `Attendance updated to ${status}`, attendance });
     } catch (error) {
         res.status(500).json({ message: 'Server error', error: error.message });
     }
@@ -1084,7 +1070,6 @@ module.exports = {
     getAttendanceStatus,
     getStats,
     getAllAttendance,
-    updateAttendance,
     getUserAttendanceHistory,
     getMyAttendanceHistory,
     approveOvertime,

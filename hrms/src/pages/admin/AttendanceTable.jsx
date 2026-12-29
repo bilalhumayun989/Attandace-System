@@ -8,7 +8,6 @@ export const AttendanceTable = ({
   filteredAttendance,
   loading,
   calculateHours,
-  handleUpdateStatus,
   setSelectedRecord,
   setIsDetailModalOpen,
   updateLoading,

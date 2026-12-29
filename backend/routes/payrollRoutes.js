@@ -14,10 +14,10 @@ const { autoGenerateAndSendPayroll } = require('../utils/reportCron');
 router.post('/test-cron', protect, admin, async (req, res) => {
     try {
         const { date } = req.body;
-        if (date === 2) {
-            await autoGenerateAndSendPayroll(31, 1);
-        } else if (date === 17) {
-            await autoGenerateAndSendPayroll(15, 0);
+        if (date === 8) {
+            await autoGenerateAndSendPayroll(7, 0);
+        } else if (date === 23) {
+            await autoGenerateAndSendPayroll(22, 0);
         } else {
             return res.status(400).json({ message: 'Invalid date parameter' });
         }

@@ -15,6 +15,7 @@ const PayrollManagement = () => {
     const [payrolls, setPayrolls] = useState([]);
     const [expandedPayrollId, setExpandedPayrollId] = useState(null);
     const [detailPayrollId, setDetailPayrollId] = useState(null);
+    const [previewPayrolls, setPreviewPayrolls] = useState(null);
     const [customStart, setCustomStart] = useState('');
     const [customEnd, setCustomEnd] = useState('');
     const [showAdvanced, setShowAdvanced] = useState(false);
@@ -115,14 +116,21 @@ const PayrollManagement = () => {
                     userId: selectedEmployeeId !== 'All' ? selectedEmployeeId : undefined,
                     cycle: cycle,
                     customStart: isCustom ? customStart : undefined,
-                    customEnd: isCustom ? customEnd : undefined
+                    customEnd: isCustom ? customEnd : undefined,
+                    preview: isCustom
                 })
             });
 
             if (response.ok) {
+                const result = await response.json();
+                if (isCustom) {
+                    setPreviewPayrolls(result.payrolls || []);
+                    return;
+                }
                 // Refresh list
                 fetchPayrolls();
-                alert(isCustom ? 'Custom range payroll generated!' : `Payroll generated successfully for cycle till ${cycle}th!`);
+                const cycleName = cycle === 15 ? '1st–15th' : cycle === 31 ? '16th–end of month' : `cycle till ${cycle}th`;
+                alert(isCustom ? 'Custom range payroll generated!' : `Payroll generated successfully for ${cycleName}!`);
             } else {
                 const data = await response.json();
                 alert(data.message || 'Failed to generate payroll');
@@ -280,6 +288,27 @@ const PayrollManagement = () => {
 
     const detailPayroll = payrolls.find(p => p._id === detailPayrollId);
 
+    if (previewPayrolls) {
+        return <div className="min-h-screen bg-slate-50 p-4 md:p-8 print:bg-white print:p-0">
+            <div className="mx-auto max-w-6xl space-y-6 print:max-w-none">
+                <div className="flex flex-wrap items-center justify-between gap-3 print:hidden">
+                    <Button variant="outline" onClick={() => setPreviewPayrolls(null)}><ArrowLeft className="mr-2 h-4 w-4" /> Back to Payroll</Button>
+                    <Button onClick={() => window.print()}><Download className="mr-2 h-4 w-4" /> Print Preview</Button>
+                </div>
+                <Card className="rounded-2xl border-slate-200 bg-white shadow-sm print:border-0 print:shadow-none">
+                    <CardHeader><CardTitle>Unsaved Payroll Calculation</CardTitle><p className="text-sm text-slate-500">{customStart} to {customEnd} · {previewPayrolls.length} employee(s)</p></CardHeader>
+                    <CardContent className="overflow-x-auto">
+                        <table className="w-full text-left text-sm">
+                            <thead><tr className="border-b text-xs uppercase text-slate-500"><th className="p-3">Employee</th><th className="p-3">Payable days</th><th className="p-3">Absents</th><th className="p-3">Lates</th><th className="p-3">Overtime</th><th className="p-3 text-right">Deductions</th><th className="p-3 text-right">Net salary</th></tr></thead>
+                            <tbody>{previewPayrolls.map(p => { const employee = p.userId && typeof p.userId === 'object' ? p.userId : null; return <tr className="border-b" key={p._id}><td className="p-3 font-semibold">{employee?.name || 'Employee'}{employee?.employeeId ? ` (${employee.employeeId})` : ''}</td><td className="p-3">{p.payableDays}</td><td className="p-3">{p.totalAbsents}</td><td className="p-3">{p.totalLates}</td><td className="p-3">{formatDuration(p.overtime?.minutes)}</td><td className="p-3 text-right">{formatCurrency(p.deductions?.totalDeduction || 0)}</td><td className="p-3 text-right font-bold">{formatCurrency(p.netSalary)}</td></tr>; })}</tbody>
+                        </table>
+                        {!previewPayrolls.length && <p className="py-10 text-center text-slate-500">No employees found for this date range.</p>}
+                    </CardContent>
+                </Card>
+            </div>
+        </div>;
+    }
+
     if (detailPayroll) {
         const logs = [...(detailPayroll.attendanceLogs || [])].sort((a, b) => a.date.localeCompare(b.date));
         const summaryStats = [
@@ -346,12 +375,11 @@ const PayrollManagement = () => {
                         <p className="text-sm text-slate-500">Clock-in, clock-out, and shift records for this payroll period.</p>
                     </CardHeader>
                     <CardContent className="p-0"><div className="overflow-x-auto"><table className="w-full min-w-[850px] text-left">
-                        <thead className="bg-slate-50"><tr><th className={tableHead}>Date</th><th className={tableHead}>Status</th><th className={tableHead}>Check in</th><th className={tableHead}>Check out</th><th className={tableHead}>Worked</th><th className={tableHead}>Shift log</th></tr></thead>
+                        <thead className="bg-slate-50"><tr><th className={tableHead}>Date</th><th className={tableHead}>Status</th><th className={tableHead}>Check in</th><th className={tableHead}>Check out</th><th className={tableHead}>Total worked</th></tr></thead>
                         <tbody className="divide-y divide-slate-100">{logs.length ? logs.map(log => <tr className="align-top transition-colors hover:bg-slate-50/80" key={`${log.date}-${log._id || ''}`}>
                             <td className={`${tableCell} whitespace-nowrap font-semibold`}>{log.date}</td><td className={tableCell}><span className="rounded-full bg-blue-50 px-2.5 py-1 text-xs font-semibold text-blue-700">{log.status || '—'}</span></td>
                             <td className={`${tableCell} whitespace-nowrap`}>{formatTime(log.checkIn)}</td><td className={`${tableCell} whitespace-nowrap`}>{formatTime(log.checkOut)}</td><td className={`${tableCell} whitespace-nowrap font-semibold`}>{formatDuration(log.duration)}</td>
-                            <td className={`${tableCell} min-w-56`}>{log.shifts?.length ? <div className="space-y-1">{log.shifts.map((shift, i) => <div className="rounded-lg bg-slate-50 px-2.5 py-1.5 text-xs text-slate-600" key={i}>{formatTime(shift.checkIn)} – {formatTime(shift.checkOut)} <span className="font-semibold text-slate-900">· {formatDuration(shift.duration)}</span></div>)}</div> : '—'}</td>
-                        </tr>) : <tr><td colSpan="6" className="px-4 py-12 text-center"><div className="mx-auto mb-3 flex h-11 w-11 items-center justify-center rounded-full bg-slate-100 text-slate-400"><Clock className="h-5 w-5" /></div><p className="font-semibold text-slate-700">No attendance logs found</p><p className="mt-1 text-sm text-slate-500">There are no saved attendance records for this payroll period.</p></td></tr>}</tbody>
+                        </tr>) : <tr><td colSpan="5" className="px-4 py-12 text-center"><div className="mx-auto mb-3 flex h-11 w-11 items-center justify-center rounded-full bg-slate-100 text-slate-400"><Clock className="h-5 w-5" /></div><p className="font-semibold text-slate-700">No attendance logs found</p><p className="mt-1 text-sm text-slate-500">There are no saved attendance records for this payroll period.</p></td></tr>}</tbody>
                     </table></div></CardContent>
                 </Card>
             </div>
@@ -467,23 +495,6 @@ const PayrollManagement = () => {
                                 className="h-9 bg-blue-600 hover:bg-blue-700 text-white font-bold px-6 rounded-lg"
                             >
                                 {generatingCycle === 'custom' ? <Loader2 className="h-4 w-4 animate-spin" /> : 'Run Calculation'}
-                            </Button>
-                        </div>
-
-                        <div className="flex items-center gap-2 pl-4 border-l border-muted/30">
-                            <Button 
-                                onClick={() => handleTestCron(17)}
-                                variant="outline"
-                                className="h-9 border-amber-200 bg-amber-50 text-amber-700 hover:bg-amber-100 hover:text-amber-800 font-bold text-xs"
-                            >
-                                Test 17th Cron (1st-15th)
-                            </Button>
-                            <Button 
-                                onClick={() => handleTestCron(2)}
-                                variant="outline"
-                                className="h-9 border-amber-200 bg-amber-50 text-amber-700 hover:bg-amber-100 hover:text-amber-800 font-bold text-xs"
-                            >
-                                Test 2nd Cron (16th-End)
                             </Button>
                         </div>
 

@@ -8,7 +8,6 @@ const {
     getAttendanceStatus,
     getStats,
     getAllAttendance,
-    updateAttendance,
     getUserAttendanceHistory,
     getMyAttendanceHistory,
     approveOvertime,
@@ -42,13 +41,12 @@ const { getBiometricUsers, removeBiometrics } = require('../controllers/biometri
 
 // Admin routes
 router.get('/biometrics/users', admin, getBiometricUsers);
-router.delete('/biometrics', admin, removeBiometrics);
+router.delete('/biometrics', admin, requirePermission('biometrics', 'remove'), removeBiometrics);
 router.get('/', admin, requirePermission('attendance', 'view'), getAllAttendance);
 router.get('/user/:userId', admin, requirePermission('attendance', 'view'), getUserAttendanceHistory);
 router.post('/report/send', admin, requirePermission('attendance', 'view'), triggerManualReport);
 router.put('/overtime/approve/:id', admin, requirePermission('attendance', 'edit'), approveOvertime);
-router.post('/custom', admin, requirePermission('attendance', 'edit'), addCustomAttendance);
-router.put('/:id', admin, requirePermission('attendance', 'edit'), updateAttendance);
+router.post('/custom', admin, requirePermission('attendance', 'addCustomAttendance'), addCustomAttendance);
 
 // Face Recognition routes
 router.post('/enroll-face', admin, enrollFace);

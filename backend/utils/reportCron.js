@@ -349,15 +349,15 @@ const sendDailyReport = async (tenantId = null) => {
 
 const autoGenerateAndSendPayroll = async (cycle, monthOffset = 0) => {
     try {
-        console.log(`[Payroll Cron] Starting auto payroll for cycle ${cycle === 15 ? '1st-15th' : '16th-End'}...`);
+        const cycleLabel = cycle === 15 ? '1st–15th' : '16th–End';
+        console.log(`[Payroll Cron] Starting auto payroll for cycle ${cycleLabel}...`);
         const { generatePayrollService } = require('../controllers/payrollController');
 
         const date = new Date();
         if (monthOffset) date.setMonth(date.getMonth() - monthOffset);
         const monthStr = `${date.getFullYear()}-${(date.getMonth() + 1).toString().padStart(2, '0')}`;
 
-        const cycleLabel    = cycle === 15 ? '1st–15th' : '16th–End';
-        const cycleLabelLong = cycle === 15 ? '1st to 15th' : '16th to End';
+        const cycleLabelLong = cycle === 15 ? '1st to 15th' : '16th to the end of the month';
 
         // Fetch ALL tenant roots (Admin + SuperAdmin where adminId == own _id)
         const allOwners = await User.find({
@@ -403,7 +403,8 @@ const autoGenerateAndSendPayroll = async (cycle, monthOffset = 0) => {
             }
 
             // Generate payroll using the tenant root's adminId
-            const payrolls = await generatePayrollService(root._id, monthStr, cycle);
+            // This job runs after the cycle closes, so include its final day.
+            const payrolls = await generatePayrollService(root._id, monthStr, cycle, undefined, undefined, { includeCycleEnd: true });
             if (payrolls.length === 0) {
                 console.log(`[Payroll Cron] No employees for tenant "${root.name}" — skipping.`);
                 continue;
@@ -485,7 +486,7 @@ cron.schedule('0 7 * * *', () => {
 });
 
 // Auto-Payroll: 1st of every month at 6:00 AM PKT
-// Sends payroll for 16th–End of PREVIOUS month (monthOffset=1)
+// Sends payroll for the 16th through the end of the previous month.
 cron.schedule('0 6 1 * *', () => {
     autoGenerateAndSendPayroll(31, 1);
 }, {
@@ -494,7 +495,7 @@ cron.schedule('0 6 1 * *', () => {
 });
 
 // Auto-Payroll: 16th of every month at 6:00 AM PKT
-// Sends payroll for 1st–15th of CURRENT month (monthOffset=0)
+// Sends payroll for the 1st through the 15th of this month.
 cron.schedule('0 6 16 * *', () => {
     autoGenerateAndSendPayroll(15, 0);
 }, {
