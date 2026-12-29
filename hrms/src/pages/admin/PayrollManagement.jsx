@@ -282,17 +282,79 @@ const PayrollManagement = () => {
 
     if (detailPayroll) {
         const logs = [...(detailPayroll.attendanceLogs || [])].sort((a, b) => a.date.localeCompare(b.date));
-        return <div className="p-4 md:p-8 space-y-6 bg-slate-50/30 min-h-screen">
-            <Button variant="outline" onClick={() => setDetailPayrollId(null)}><ArrowLeft className="mr-2 h-4 w-4" /> Back to Payroll</Button>
-            <div className="flex flex-wrap justify-between gap-4 items-start">
-                <div><h1 className="text-3xl font-black text-slate-900">Salary Summary</h1><p className="text-slate-500">{detailPayroll.userId?.name} · {detailPayroll.calculationStartDate} to {detailPayroll.calculationEndDate}</p></div>
-                <Badge variant={detailPayroll.status === 'Paid' ? 'success' : 'outline'}>{detailPayroll.status}</Badge>
+        const summaryStats = [
+            { label: 'Base salary', value: formatCurrency(detailPayroll.salary), color: 'text-slate-900', icon: DollarSign },
+            { label: 'Net salary', value: formatCurrency(detailPayroll.netSalary), color: 'text-emerald-700', icon: Wallet },
+            { label: 'Absent deductions', value: formatCurrency(detailPayroll.deductions?.absentDeduction || 0), color: 'text-rose-600', icon: Calendar },
+            { label: 'Overtime worked', value: formatDuration(detailPayroll.overtime?.minutes), color: 'text-blue-700', icon: Clock }
+        ];
+        const tableHead = 'px-4 py-3 text-[11px] font-bold uppercase tracking-wider text-slate-500';
+        const tableCell = 'px-4 py-3.5 text-sm text-slate-700';
+
+        return <div className="min-h-screen bg-slate-50 px-4 py-6 md:px-8 md:py-8">
+            <div className="mx-auto max-w-7xl space-y-6">
+                <Button variant="outline" onClick={() => setDetailPayrollId(null)} className="h-10 rounded-xl border-slate-200 bg-white px-4 shadow-sm hover:bg-slate-50">
+                    <ArrowLeft className="mr-2 h-4 w-4" /> Back to Payroll
+                </Button>
+
+                <section className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-slate-950 via-slate-900 to-blue-950 p-6 text-white shadow-xl md:p-8">
+                    <div className="absolute -right-12 -top-20 h-64 w-64 rounded-full bg-blue-400/10 blur-3xl" />
+                    <div className="relative flex flex-col justify-between gap-6 md:flex-row md:items-end">
+                        <div className="space-y-4">
+                            <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-[0.2em] text-blue-200"><Wallet className="h-4 w-4" /> Payroll details</div>
+                            <div><h1 className="text-3xl font-black tracking-tight md:text-4xl">Salary Summary</h1><p className="mt-2 text-sm text-slate-300 md:text-base">{detailPayroll.userId?.name || 'Employee'}{detailPayroll.userId?.employeeId ? ` · ${detailPayroll.userId.employeeId}` : ''}</p></div>
+                            <div className="flex flex-wrap gap-2 text-xs font-semibold text-slate-200">
+                                <span className="rounded-full border border-white/15 bg-white/10 px-3 py-1.5">{detailPayroll.calculationStartDate} – {detailPayroll.calculationEndDate}</span>
+                                {detailPayroll.userId?.department && <span className="rounded-full border border-white/15 bg-white/10 px-3 py-1.5">{detailPayroll.userId.department}</span>}
+                            </div>
+                        </div>
+                        <Badge variant={detailPayroll.status === 'Paid' ? 'success' : 'outline'} className={`w-fit px-4 py-2 text-sm ${detailPayroll.status !== 'Paid' ? 'border-amber-300/30 bg-amber-300/10 text-amber-200' : ''}`}>
+                            {detailPayroll.status}
+                        </Badge>
+                    </div>
+                </section>
+
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+                    {summaryStats.map(({ label, value, color, icon: Icon }) => <Card key={label} className="rounded-2xl border-slate-200/80 bg-white shadow-sm transition-shadow hover:shadow-md">
+                        <CardContent className="flex items-center justify-between gap-4 p-5">
+                            <div><p className="text-xs font-bold uppercase tracking-wider text-slate-500">{label}</p><p className={`mt-2 text-xl font-black tracking-tight ${color}`}>{value}</p></div>
+                            <div className="rounded-xl bg-slate-100 p-3 text-slate-600"><Icon className="h-5 w-5" /></div>
+                        </CardContent>
+                    </Card>)}
+                </div>
+
+                <Card className="overflow-hidden rounded-2xl border-slate-200/80 shadow-sm">
+                    <CardHeader className="border-b border-slate-100 bg-white px-5 py-5 md:px-6">
+                        <CardTitle className="text-lg font-extrabold text-slate-900">Daily salary calculation</CardTitle>
+                        <p className="text-sm text-slate-500">Attendance results and pay adjustments for each day in this cycle.</p>
+                    </CardHeader>
+                    <CardContent className="p-0"><div className="overflow-x-auto"><table className="w-full min-w-[680px] text-left">
+                        <thead className="bg-slate-50"><tr><th className={tableHead}>Date</th><th className={tableHead}>Result</th><th className={tableHead}>Worked</th><th className={`${tableHead} text-right`}>Earned</th><th className={`${tableHead} text-right`}>Deduction</th></tr></thead>
+                        <tbody className="divide-y divide-slate-100">{(detailPayroll.dailyBreakdown || []).map((day, i) => <tr className="transition-colors hover:bg-slate-50/80" key={`${day.date}-${i}`}>
+                            <td className={`${tableCell} whitespace-nowrap font-semibold`}>{day.date}</td>
+                            <td className={tableCell}><span className={`inline-flex max-w-[320px] rounded-full px-2.5 py-1 text-xs font-semibold ${day.status?.toLowerCase().includes('absent') || day.status?.toLowerCase().includes('missed') ? 'bg-rose-50 text-rose-700' : day.status?.toLowerCase().includes('off') ? 'bg-slate-100 text-slate-600' : 'bg-emerald-50 text-emerald-700'}`}>{day.status}</span></td>
+                            <td className={`${tableCell} whitespace-nowrap font-medium`}>{formatDuration(day.workMinutes)}</td>
+                            <td className={`${tableCell} whitespace-nowrap text-right font-bold`}>{formatCurrency(day.earnedSalary || 0)}</td>
+                            <td className={`${tableCell} whitespace-nowrap text-right font-semibold text-rose-600`}>{day.deduction ? `-${formatCurrency(day.deduction)}` : '—'}</td>
+                        </tr>)}</tbody>
+                    </table></div></CardContent>
+                </Card>
+
+                <Card className="overflow-hidden rounded-2xl border-slate-200/80 shadow-sm">
+                    <CardHeader className="border-b border-slate-100 bg-white px-5 py-5 md:px-6">
+                        <CardTitle className="flex items-center gap-2 text-lg font-extrabold text-slate-900"><Clock className="h-5 w-5 text-blue-600" /> Attendance logs</CardTitle>
+                        <p className="text-sm text-slate-500">Clock-in, clock-out, and shift records for this payroll period.</p>
+                    </CardHeader>
+                    <CardContent className="p-0"><div className="overflow-x-auto"><table className="w-full min-w-[850px] text-left">
+                        <thead className="bg-slate-50"><tr><th className={tableHead}>Date</th><th className={tableHead}>Status</th><th className={tableHead}>Check in</th><th className={tableHead}>Check out</th><th className={tableHead}>Worked</th><th className={tableHead}>Shift log</th></tr></thead>
+                        <tbody className="divide-y divide-slate-100">{logs.length ? logs.map(log => <tr className="align-top transition-colors hover:bg-slate-50/80" key={`${log.date}-${log._id || ''}`}>
+                            <td className={`${tableCell} whitespace-nowrap font-semibold`}>{log.date}</td><td className={tableCell}><span className="rounded-full bg-blue-50 px-2.5 py-1 text-xs font-semibold text-blue-700">{log.status || '—'}</span></td>
+                            <td className={`${tableCell} whitespace-nowrap`}>{formatTime(log.checkIn)}</td><td className={`${tableCell} whitespace-nowrap`}>{formatTime(log.checkOut)}</td><td className={`${tableCell} whitespace-nowrap font-semibold`}>{formatDuration(log.duration)}</td>
+                            <td className={`${tableCell} min-w-56`}>{log.shifts?.length ? <div className="space-y-1">{log.shifts.map((shift, i) => <div className="rounded-lg bg-slate-50 px-2.5 py-1.5 text-xs text-slate-600" key={i}>{formatTime(shift.checkIn)} – {formatTime(shift.checkOut)} <span className="font-semibold text-slate-900">· {formatDuration(shift.duration)}</span></div>)}</div> : '—'}</td>
+                        </tr>) : <tr><td colSpan="6" className="px-4 py-12 text-center"><div className="mx-auto mb-3 flex h-11 w-11 items-center justify-center rounded-full bg-slate-100 text-slate-400"><Clock className="h-5 w-5" /></div><p className="font-semibold text-slate-700">No attendance logs found</p><p className="mt-1 text-sm text-slate-500">There are no saved attendance records for this payroll period.</p></td></tr>}</tbody>
+                    </table></div></CardContent>
+                </Card>
             </div>
-            <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-                {[['Base salary', formatCurrency(detailPayroll.salary)], ['Net salary', formatCurrency(detailPayroll.netSalary)], ['Absent deductions', formatCurrency(detailPayroll.deductions?.absentDeduction || 0)], ['Overtime', formatDuration(detailPayroll.overtime?.minutes)]].map(([label, value]) => <Card key={label}><CardContent className="p-4"><p className="text-xs text-slate-500">{label}</p><p className="text-xl font-bold mt-1">{value}</p></CardContent></Card>)}
-            </div>
-            <Card><CardHeader><CardTitle>Daily salary calculation</CardTitle></CardHeader><CardContent className="overflow-x-auto"><table className="w-full text-sm"><thead><tr className="text-left border-b"><th className="p-2">Date</th><th className="p-2">Result</th><th className="p-2">Worked</th><th className="p-2 text-right">Earned</th><th className="p-2 text-right">Deduction</th></tr></thead><tbody>{(detailPayroll.dailyBreakdown || []).map((day, i) => <tr className="border-b" key={`${day.date}-${i}`}><td className="p-2">{day.date}</td><td className="p-2">{day.status}</td><td className="p-2">{formatDuration(day.workMinutes)}</td><td className="p-2 text-right">{formatCurrency(day.earnedSalary || 0)}</td><td className="p-2 text-right text-rose-600">{day.deduction ? `-${formatCurrency(day.deduction)}` : '—'}</td></tr>)}</tbody></table></CardContent></Card>
-            <Card><CardHeader><CardTitle className="flex items-center gap-2"><Clock className="h-5 w-5" /> Attendance logs</CardTitle></CardHeader><CardContent className="overflow-x-auto"><table className="w-full text-sm"><thead><tr className="text-left border-b"><th className="p-2">Date</th><th className="p-2">Status</th><th className="p-2">Check in</th><th className="p-2">Check out</th><th className="p-2">Worked</th><th className="p-2">Shift log</th></tr></thead><tbody>{logs.length ? logs.map(log => <tr className="border-b align-top" key={`${log.date}-${log._id || ''}`}><td className="p-2">{log.date}</td><td className="p-2">{log.status || '—'}</td><td className="p-2">{formatTime(log.checkIn)}</td><td className="p-2">{formatTime(log.checkOut)}</td><td className="p-2">{formatDuration(log.duration)}</td><td className="p-2">{log.shifts?.length ? log.shifts.map((shift, i) => <div key={i}>{formatTime(shift.checkIn)} – {formatTime(shift.checkOut)} · {formatDuration(shift.duration)}</div>) : '—'}</td></tr>) : <tr><td colSpan="6" className="p-6 text-center text-slate-500">No attendance logs found for this period.</td></tr>}</tbody></table></CardContent></Card>
         </div>;
     }
 
