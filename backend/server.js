@@ -67,8 +67,10 @@ app.use(async (req, res, next) => {
 // Routes
 app.use('/api/users', require('./routes/userRoutes'));
 app.use('/api/roles', require('./routes/roleRoutes'));
+// app.use('/api/attendance', require('./routes/attendanceRoutes'));
+// app.use('/api/attendance', require('./routes/attendanceFingerprint.routes')); // Added fingerprint routes to same base path
+app.use('/api/attendance', require('./routes/attendanceFingerprint.routes')); // Must stay first: the kiosk uses its own token
 app.use('/api/attendance', require('./routes/attendanceRoutes'));
-app.use('/api/attendance', require('./routes/attendanceFingerprint.routes')); // Added fingerprint routes to same base path
 app.use('/api/payroll', require('./routes/payrollRoutes'));
 app.use('/api/admin-leave', require('./routes/leaveRoutes'));
 app.use('/api/cron', require('./routes/cronRoutes'));
