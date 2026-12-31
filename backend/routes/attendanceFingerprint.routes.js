@@ -421,6 +421,44 @@ router.get('/fingerprint-templates', kioskAuth, async (req, res) => {
   }
 });
 
+// Face descriptors for the kiosk's camera mode. Same kiosk token and tenant as fingerprints.
+const validDescriptor = value => Array.isArray(value) && value.length === 128 && value.every(Number.isFinite);
+const hasFace = employee => Boolean(employee.faceEnrolled && employee.faceDescriptors?.some(validDescriptor));
+router.get('/face-templates', kioskAuth, async (req, res) => {
+  try {
+    const employees = await Employee.find(
+      { adminId: tenantId, status: { $ne: 'Deleted' }, faceEnrolled: true },
+      { name: 1, faceDescriptors: 1 }
+    ).lean();
+    res.json({ employees: employees
+      .map(({ _id, name, faceDescriptors }) => ({ _id, name, faceDescriptors: (faceDescriptors || []).filter(validDescriptor) }))
+      .filter(employee => employee.faceDescriptors.length) });
+  } catch (error) {
+    console.error('[Face templates]', error);
+    res.status(500).json({ message: 'معلومات حاصل نہیں ہو سکیں۔ انتظامیہ سے رابطہ کریں۔' });
+  }
+});
+
+// Shown on the kiosk before the employee confirms: will the next scan be an IN or an OUT?
+// Same open-shift rule as /fingerprint-checkin. Read only.
+router.get('/fingerprint-next/:userId', kioskAuth, async (req, res) => {
+  try {
+    const { userId } = req.params;
+    if (!validId(userId)) return res.status(400).json({ message: 'userId is not valid.' });
+    const user = await Employee.exists({ _id: userId, adminId: tenantId, status: { $ne: 'Deleted' } });
+    if (!user) return denied(res);
+    const open = await Attendance.exists({
+      userId, adminId: tenantId, checkOut: null,
+      checkIn: { $gt: new Date(Date.now() - 20 * 60 * 60 * 1000) },
+      $expr: { $ne: [{ $arrayElemAt: ['$shifts.missed', -1] }, true] }
+    });
+    res.json({ next: open ? 'checkout' : 'checkin' });
+  } catch (error) {
+    console.error('[Next scan]', error);
+    res.status(500).json({ message: 'Status is not available.' });
+  }
+});
+
 // This credential belongs ONLY in the administrator's enrollment tool, never in the kiosk.
 router.post('/fingerprint-enroll', enrollAuth, async (req, res) => {
   try {
@@ -477,6 +515,11 @@ router.post('/fingerprint-checkin', kioskAuth, async (req, res) => {
     if (clientId !== undefined && !validClientId(clientId)) {
       return res.status(400).json({ action: 'rejected', message: 'clientId is not valid.' });
     }
+    // 'fingerprint' is the default, so kiosks that do not send a method keep working.
+    const method = req.body.method ?? 'fingerprint';
+    if (!['fingerprint', 'face'].includes(method)) {
+      return res.status(400).json({ action: 'rejected', message: 'method is not valid.' });
+    }
     const id = userId.toLowerCase();
     if (inFlight.has(id)) {
       return res.status(429).json({ action: 'busy', message: 'حاضری درج ہو رہی ہے۔ کچھ دیر انتظار کریں۔' });
@@ -485,7 +528,11 @@ router.post('/fingerprint-checkin', kioskAuth, async (req, res) => {
     lockKey = id;
     const user = await Employee.findOne({ _id: id, adminId: tenantId, status: { $ne: 'Deleted' } });
     if (!user) return denied(res);
-    if (!validTemplate(user.fingerprintTemplate)) {
+    // A queued offline scan was matched while the face was enrolled; do not block the queue later.
+    if (method === 'face' && req.body.offline !== true && !hasFace(user)) {
+      return res.status(400).json({ message: 'Face is not enrolled. Please contact administration.' });
+    }
+    if (method === 'fingerprint' && !validTemplate(user.fingerprintTemplate)) {
       return res.status(400).json({ message: 'فنگر پرنٹ درج کروانے کے لیے انتظامیہ سے رابطہ کریں۔' });
     }
 
@@ -554,10 +601,11 @@ router.post('/fingerprint-checkin', kioskAuth, async (req, res) => {
         }
       }
       const stampScan = record => {
+        if (method === 'face') record.markedByFace = true;
         if (clientId) record.clientIds = [...(record.clientIds || []), clientId];
       };
       const minutesBetween = (start, end) => Math.max(0, Math.floor((end - start) / 60000));
-      const finishSession = (record, start, end, checkOutSource = 'fingerprint', sessionStart = start) => {
+      const finishSession = (record, start, end, checkOutSource = method, sessionStart = start) => {
         const minutes = minutesBetween(start, end);
         if (!record.shifts) record.shifts = [];
         const last = record.shifts[record.shifts.length - 1];
@@ -608,7 +656,7 @@ router.post('/fingerprint-checkin', kioskAuth, async (req, res) => {
           finishSession(open, start, boundary, 'boundary');
           nextDay.checkIn = boundary;
           nextDay.checkInSource = 'boundary';
-          finishSession(nextDay, boundary, now, 'fingerprint', start);
+          finishSession(nextDay, boundary, now, method, start);
           stampScan(nextDay);
           await open.validate();
           await nextDay.validate();
@@ -636,13 +684,13 @@ router.post('/fingerprint-checkin', kioskAuth, async (req, res) => {
       }
       if (!attendance) attendance = new Attendance({ ...scope, date: today, duration: 0, shifts: [] });
       attendance.checkIn = now;
-      attendance.checkInSource = 'fingerprint';
+      attendance.checkInSource = method;
       attendance.checkOut = null;
       attendance.checkOutSource = undefined;
       attendance.status = 'Present';
       if (!attendance.shifts) attendance.shifts = [];
       attendance.shifts.push({ checkIn: now, checkOut: null, duration: 0, missed: false,
-        checkInSource: 'fingerprint', sessionStart: now });
+        checkInSource: method, sessionStart: now });
       stampScan(attendance);
       await attendance.save({ session });
       return result({
